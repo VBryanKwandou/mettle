@@ -1,0 +1,585 @@
+<title>Mettle — proof you can actually do it</title>
+
+<style>
+/* ------------------------------------------------------------------
+   Mettle deck.
+   Palette, type and the chamfered-die motif come from the project's
+   brand.md, so this reads as the same object as the product. The only
+   liberty taken here is scale: a deck can shout where an interface
+   should not.
+   ------------------------------------------------------------------ */
+
+:root {
+  --ink:        #0a0c0f;
+  --iron:       #12161b;
+  --well:       #1d242c;
+  --steel:      #8494a6;
+  --chrome:     #e7edf3;
+  --molten:     #ff5f1f;
+  --ember:      #ffc24a;
+  --verified:   #3ddc97;
+  --fail:       #f04438;
+
+  --ground:     var(--ink);
+  --surface:    var(--iron);
+  --line:       rgba(255,255,255,0.08);
+  --line-hard:  rgba(255,255,255,0.14);
+  --text:       var(--chrome);
+  --text-dim:   var(--steel);
+  --grid:       rgba(132,148,166,0.055);
+
+  --display: "Helvetica Neue", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, monospace;
+
+  --max: 1080px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground:    #eef1f4;
+    --surface:   #f7f9fb;
+    --line:      rgba(10,12,15,0.10);
+    --line-hard: rgba(10,12,15,0.18);
+    --text:      #0d1115;
+    --text-dim:  #55636f;
+    --grid:      rgba(13,17,21,0.05);
+    --molten:    #e14a09;
+    --verified:  #10855c;
+  }
+}
+:root[data-theme="light"] {
+  --ground:    #eef1f4;
+  --surface:   #f7f9fb;
+  --line:      rgba(10,12,15,0.10);
+  --line-hard: rgba(10,12,15,0.18);
+  --text:      #0d1115;
+  --text-dim:  #55636f;
+  --grid:      rgba(13,17,21,0.05);
+  --molten:    #e14a09;
+  --verified:  #10855c;
+}
+:root[data-theme="dark"] {
+  --ground:    #0a0c0f;
+  --surface:   #12161b;
+  --line:      rgba(255,255,255,0.08);
+  --line-hard: rgba(255,255,255,0.14);
+  --text:      #e7edf3;
+  --text-dim:  #8494a6;
+  --grid:      rgba(132,148,166,0.055);
+  --molten:    #ff5f1f;
+  --verified:  #3ddc97;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--display);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.5;
+}
+
+/* the forge floor, faint enough to read as texture not pattern */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.deck { position: relative; z-index: 1; }
+
+/* --- plate: each slide is a struck plate with the die's chamfer --- */
+.plate {
+  max-width: var(--max);
+  margin: 0 auto 26px;
+  padding: clamp(32px, 5vw, 68px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  /* the chamfered lower-right corner, straight off the mark */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 46px), calc(100% - 46px) 100%, 0 100%);
+  position: relative;
+}
+
+.plate + .plate { margin-top: 0; }
+
+.rail {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 30px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.rail .idx {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--molten);
+  letter-spacing: 0.1em;
+}
+.rail .eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  color: var(--text-dim);
+}
+
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+
+h1 {
+  font-size: clamp(2.9rem, 8vw, 6.4rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 0.94;
+}
+h2 {
+  font-size: clamp(1.75rem, 4.2vw, 3.1rem);
+  font-weight: 650;
+  letter-spacing: -0.033em;
+  line-height: 1.04;
+  max-width: 22ch;
+}
+h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+p { margin: 0; max-width: 66ch; }
+.lede { font-size: clamp(1rem, 1.6vw, 1.175rem); color: var(--text-dim); line-height: 1.62; }
+.body { font-size: 0.9375rem; color: var(--text-dim); line-height: 1.66; }
+.stack { display: flex; flex-direction: column; gap: 18px; }
+.stack-sm { display: flex; flex-direction: column; gap: 10px; }
+
+.heat {
+  background: linear-gradient(96deg, var(--ember), var(--molten) 62%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@media (prefers-color-scheme: light) {
+  .heat { background: linear-gradient(96deg, #c9450a, #e14a09 62%); -webkit-background-clip: text; background-clip: text; }
+}
+
+/* --- title plate --- */
+.title-plate {
+  min-height: min(88vh, 760px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 48px;
+}
+.mark-row { display: flex; align-items: center; gap: 14px; }
+.wordmark {
+  font-size: 15px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: -0.03em;
+}
+.tagline {
+  font-family: var(--mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--text-dim);
+}
+
+/* --- data grid: reads like an assay report --- */
+.assay {
+  display: grid;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.assay .row {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 16px;
+  background: var(--ground);
+}
+.assay .k {
+  font-family: var(--mono); font-size: 11.5px;
+  color: var(--text-dim); letter-spacing: 0.02em;
+}
+.assay .v {
+  font-family: var(--mono); font-size: 12px;
+  color: var(--text); overflow-wrap: anywhere;
+}
+.assay .v small { display: block; margin-top: 3px; font-family: var(--display); font-size: 11.5px; color: var(--text-dim); letter-spacing: 0; }
+
+/* --- stat row --- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 26px; }
+.stat .n {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.6rem, 3.4vw, 2.4rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.stat .l { margin-top: 8px; font-size: 12.5px; color: var(--text-dim); line-height: 1.4; }
+
+/* --- two-column compare --- */
+.compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 22px;
+  background: var(--ground);
+}
+.panel.hot { border-color: color-mix(in oklab, var(--molten) 34%, transparent); }
+.panel .cap {
+  font-family: var(--mono); font-size: 10.5px; text-transform: uppercase;
+  letter-spacing: 0.18em; color: var(--text-dim); margin-bottom: 14px;
+}
+.panel.hot .cap { color: var(--molten); }
+pre {
+  margin: 0; font-family: var(--mono); font-size: 11.5px; line-height: 1.7;
+  color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.verdict {
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line);
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  font-size: 12.5px; color: var(--text-dim);
+}
+.chip {
+  font-family: var(--mono); font-size: 10.5px; text-transform: uppercase;
+  letter-spacing: 0.14em; padding: 4px 9px; border-radius: 6px; white-space: nowrap;
+}
+.chip.bad  { background: color-mix(in oklab, var(--fail) 14%, transparent); color: var(--fail); }
+.chip.good { background: color-mix(in oklab, var(--verified) 14%, transparent); color: var(--verified); }
+
+/* --- stage list: a real sequence, so it is numbered --- */
+.stages { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.stage { background: var(--ground); padding: 22px 24px; display: grid; grid-template-columns: 40px 1fr; gap: 18px; }
+.stage .sn { font-family: var(--mono); font-size: 12px; color: var(--molten); font-variant-numeric: tabular-nums; padding-top: 3px; }
+
+/* --- honest limits --- */
+.limits { display: grid; gap: 12px; }
+.limit { display: grid; grid-template-columns: 22px 1fr; gap: 14px; align-items: start; }
+.limit .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fail); margin-top: 8px; }
+
+ul.tight { margin: 0; padding-left: 18px; }
+ul.tight li { font-size: 0.9375rem; color: var(--text-dim); line-height: 1.66; margin-bottom: 7px; }
+ul.tight li strong { color: var(--text); font-weight: 600; }
+
+a { color: var(--molten); text-decoration: none; border-bottom: 1px solid color-mix(in oklab, var(--molten) 40%, transparent); }
+a:hover { border-bottom-color: var(--molten); }
+a:focus-visible { outline: 2px solid var(--molten); outline-offset: 3px; border-radius: 2px; }
+
+.scroll { overflow-x: auto; }
+
+.foot {
+  max-width: var(--max); margin: 0 auto; padding: 8px clamp(32px, 5vw, 68px) 60px;
+  font-family: var(--mono); font-size: 11px; color: var(--text-dim); letter-spacing: 0.04em;
+}
+
+@media (max-width: 620px) {
+  .plate { clip-path: none; border-radius: 16px; }
+  .assay .row { grid-template-columns: 1fr; gap: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+
+<div class="deck">
+
+  <!-- 01 ————————————————————————————————————————————— -->
+  <section class="plate title-plate">
+    <div class="mark-row">
+      <svg viewBox="0 0 64 64" width="34" height="34" role="img" aria-label="Mettle">
+        <defs>
+          <linearGradient id="d1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23282F"/><stop offset="1" stop-color="#0C0E11"/></linearGradient>
+          <linearGradient id="s1" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#F2F6FA"/><stop offset="0.45" stop-color="#C3CEDA"/><stop offset="1" stop-color="#7E8D9E"/></linearGradient>
+          <linearGradient id="m1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFC24A"/><stop offset="1" stop-color="#FF5F1F"/></linearGradient>
+          <clipPath id="c1"><path d="M14 3h36a11 11 0 0 1 11 11v29a8 8 0 0 1-2.34 5.66l-8 8A8 8 0 0 1 45 59H14A11 11 0 0 1 3 48V14A11 11 0 0 1 14 3Z"/></clipPath>
+        </defs>
+        <path d="M14 3h36a11 11 0 0 1 11 11v29a8 8 0 0 1-2.34 5.66l-8 8A8 8 0 0 1 45 59H14A11 11 0 0 1 3 48V14A11 11 0 0 1 14 3Z" fill="url(#d1)"/>
+        <path d="M61 43a8 8 0 0 1-2.34 5.66l-8 8A8 8 0 0 1 45 59h-1l17-17Z" fill="url(#m1)"/>
+        <g clip-path="url(#c1)">
+          <path d="M15 47V21l17 16 17-16v26" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="7.5" stroke-linejoin="miter" transform="translate(1.4,1.6)"/>
+          <path d="M15 47V21l17 16 17-16v26" fill="none" stroke="url(#s1)" stroke-width="7.5" stroke-linejoin="miter"/>
+        </g>
+        <path d="M14 3h36a11 11 0 0 1 11 11v29a8 8 0 0 1-2.34 5.66l-8 8A8 8 0 0 1 45 59H14A11 11 0 0 1 3 48V14A11 11 0 0 1 14 3Z" fill="none" stroke="#fff" stroke-opacity="0.13" stroke-width="1.25"/>
+      </svg>
+      <span class="wordmark">Mettle</span>
+    </div>
+
+    <div class="stack">
+      <h1>Proof you can<br>actually <span class="heat">do it.</span></h1>
+      <p class="lede" style="max-width:56ch">
+        A language model clears a standard take-home in nine seconds. Every coding
+        credential issued this year therefore certifies nothing. Mettle produces the
+        thing that is now scarce — evidence a specific human can do the work — and
+        signs it onto Solana as an artefact the candidate owns outright.
+      </p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="n">6</div><div class="l">disciplines, foundation to senior</div></div>
+      <div class="stat"><div class="n">0</div><div class="l">questions reused between sittings</div></div>
+      <div class="stat"><div class="n">1.9<span style="font-size:0.6em">s</span></div><div class="l">median settlement on devnet</div></div>
+      <div class="stat"><div class="n heat">Live</div><div class="l"><a href="https://mettlehq.vercel.app">mettlehq.vercel.app</a></div></div>
+    </div>
+  </section>
+
+  <!-- 02 ————————————————————————————————————————————— -->
+  <section class="plate">
+    <div class="rail"><span class="idx">01</span><span class="eyebrow">The break</span></div>
+    <div class="stack">
+      <h2>The submitted artefact stopped carrying information.</h2>
+      <p class="lede">
+        Assessment has always worked by inferring ability from output. That inference
+        held for sixty years and broke in about eighteen months. The output is now free.
+      </p>
+      <p class="body">
+        Which means every product in the credentialing market is grading a signal that
+        no longer exists — and the ones that moved their certificates onto a blockchain
+        succeeded only in making a meaningless result permanent. Credly, Accredible,
+        POK and TRUE Original have all been anchoring credentials on-chain for years.
+        Hiring behaviour did not change. That is evidence, not an opening.
+      </p>
+    </div>
+  </section>
+
+  <!-- 03 ————————————————————————————————————————————— -->
+  <section class="plate">
+    <div class="rail"><span class="idx">02</span><span class="eyebrow">The same file, twice</span></div>
+    <div class="stack">
+      <h2>One derived it. One pasted it. Grade the artefact and they are identical.</h2>
+
+      <div class="compare">
+        <div class="panel">
+          <div class="cap">Candidate A · 00:09</div>
+<pre>function twoSum(nums, target) {
+  const seen = new Map();
+  for (let i = 0; i &lt; nums.length; i++) {
+    const need = target - nums[i];
+    if (seen.has(need))
+      return [seen.get(need), i];
+    seen.set(nums[i], i);
+  }
+  return [];
+}</pre>
+          <div class="verdict"><span>Understanding demonstrated</span><span class="chip bad">None</span></div>
+        </div>
+
+        <div class="panel hot">
+          <div class="cap">Candidate B · process trace</div>
+<pre>00:12  reads the duplicates constraint
+02:41  writes the quadratic version first
+06:08  notices the repeated lookup
+07:55  reaches for a hash map, unprompted
+11:30  tests empty and single-element
+14:02  explains why the map holds indices,
+       not values</pre>
+          <div class="verdict"><span>Reasoning observed</span><span class="chip good">Attestable</span></div>
+        </div>
+      </div>
+
+      <p class="body">
+        The right-hand panel is what Mettle records. Not keystroke text — only the shape
+        of the approach: what was attempted first, where it was abandoned, which edge
+        case was reached for without being asked. Pasting an answer cannot produce that
+        shape, because a pasted answer has no shape.
+      </p>
+    </div>
+  </section>
+
+  <!-- 04 ————————————————————————————————————————————— -->
+  <section class="plate">
+    <div class="rail"><span class="idx">03</span><span class="eyebrow">The Proving Run</span></div>
+    <div class="stack">
+      <h2>Four stages. Most people fail one of them.</h2>
+
+      <div class="stages">
+        <div class="stage">
+          <div class="sn">01</div>
+          <div class="stack-sm">
+            <h3>The paper is written after the candidate sits down</h3>
+            <p class="body">Seeded by wallet address and start time, so no two sittings share a paper. There is no question bank to leak and no dump to buy.</p>
+          </div>
+        </div>
+        <div class="stage">
+          <div class="sn">02</div>
+          <div class="stack-sm">
+            <h3>A clock, and a recorded process</h3>
+            <p class="body">Ninety minutes on most tracks. Edit bursts, paste ratio and focus changes are logged. Focus loss is never blocked — blocking is theatre, recording is evidence.</p>
+          </div>
+        </div>
+        <div class="stage">
+          <div class="sn">03</div>
+          <div class="stack-sm">
+            <h3>Then it argues back</h3>
+            <p class="body">The Adversary attacks the weakest claim in the submission. Three exchanges, no retries, questions derived from that candidate's own code. Fluency scores nothing; specificity scores everything.</p>
+          </div>
+        </div>
+        <div class="stage">
+          <div class="sn">04</div>
+          <div class="stack-sm">
+            <h3>The result is signed, then handed over</h3>
+            <p class="body">Weighted 25 / 30 / 45 toward the defence, because a correct file the candidate cannot account for is the exact failure this exists to catch.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 ————————————————————————————————————————————— -->
+  <section class="plate">
+    <div class="rail"><span class="idx">04</span><span class="eyebrow">The artefact · minted on devnet</span></div>
+    <div class="stack">
+      <h2>A credential we structurally cannot take back.</h2>
+
+      <div class="assay scroll">
+        <div class="row"><span class="k">asset</span><span class="v">3Z5Yj8ma576eohSV2KZWtkf1SbkHsUjMkTsr47ewS1Bd<small>Metaplex Core asset, minted by the live deployment</small></span></div>
+        <div class="row"><span class="k">issuer</span><span class="v">35z7X59rtyts557Up1RAwpyYN7x2cFqcDc7RjPuNxFzr<small>Public key. Signature checkable offline.</small></span></div>
+        <div class="row"><span class="k">track / rung</span><span class="v">backend-systems · Working<small>Scoring bands are published in the protocol spec.</small></span></div>
+        <div class="row"><span class="k">score</span><span class="v">0.6150<small>written 0.00 · build 0.70 · defence 0.90</small></span></div>
+        <div class="row"><span class="k">trace_digest</span><span class="v">4894eb86701ef6af…<small>SHA-256 of the process record. Full trace stays off chain.</small></span></div>
+        <div class="row"><span class="k">seed</span><span class="v">25700b05973f2c0b…<small>Proves the paper was unique to this sitting.</small></span></div>
+      </div>
+
+      <p class="body">
+        <a href="https://explorer.solana.com/address/3Z5Yj8ma576eohSV2KZWtkf1SbkHsUjMkTsr47ewS1Bd?cluster=devnet">Open it in Solana Explorer</a>
+        — this is a real transaction produced by the deployed application, not a mockup.
+      </p>
+    </div>
+  </section>
+
+  <!-- 06 ————————————————————————————————————————————— -->
+  <section class="plate">
+    <div class="rail"><span class="idx">05</span><span class="eyebrow">Why this cannot be Web2</span></div>
+    <div class="stack">
+      <h2>Verification never touches our servers. That is the whole argument.</h2>
+
+      <div class="stages">
+        <div class="stage"><div class="sn">01</div><div class="stack-sm"><h3>Fetch the Core asset from any devnet RPC node</h3><p class="body">No account, no API key, no rate limit, no Mettle.</p></div></div>
+        <div class="stage"><div class="sn">02</div><div class="stack-sm"><h3>Read the metadata URI and pull the payload</h3><p class="body">Stateless — the payload rides in the URL, so no database failure can orphan an asset already minted.</p></div></div>
+        <div class="stage"><div class="sn">03</div><div class="stack-sm"><h3>Verify the ed25519 signature against the issuer key</h3><p class="body">Steps one and three keep working if this company disappears tomorrow.</p></div></div>
+      </div>
+
+      <p class="body">
+        We cannot revoke an attestation, cannot expire it behind a lapsed subscription,
+        and cannot charge for a lookup. Those properties are commercially inconvenient
+        and they are precisely why the artefact is worth holding. A credential controlled
+        by its issuer is a rental. This one is owned.
+      </p>
+    </div>
+  </section>
+
+  <!-- 07 ————————————————————————————————————————————— -->
+  <section class="plate">
+    <div class="rail"><span class="idx">06</span><span class="eyebrow">Business model</span></div>
+    <div class="stack">
+      <h2>Candidates are the users. Employers are the customers.</h2>
+      <p class="body">
+        A junior developer in Jakarta or Lagos cannot fund a company on eighteen dollars
+        a month, and building a business that assumes they will is how education startups
+        quietly die. The party with a budget is the one currently burning forty engineer
+        hours per hire on screening a language model already defeats.
+      </p>
+
+      <div class="compare">
+        <div class="panel">
+          <div class="cap">Candidate side · meters sittings, covers inference</div>
+          <ul class="tight">
+            <li><strong>Open — free.</strong> All material, one run every 90 days.</li>
+            <li><strong>Forge — $18/mo.</strong> Two runs, unlimited prep, trace export.</li>
+            <li><strong>Anvil — $79/mo.</strong> Five runs, one human review. Capped, because this part does not scale.</li>
+          </ul>
+        </div>
+        <div class="panel hot">
+          <div class="cap">Employer side · the actual business</div>
+          <ul class="tight">
+            <li><strong>Verify — free forever.</strong> Charging here would break the property that makes the credential valuable.</li>
+            <li><strong>Pipeline — $400/seat/mo.</strong> Search cleared candidates by track, rung and trace quality.</li>
+            <li><strong>Commission — $2,400/role.</strong> A bespoke run written for your stack.</li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="body">
+        Unit economics: roughly $0.05–0.15 of inference per sitting and about 0.003 SOL
+        per mint, against a $400 seat. Gross margin above ninety percent everywhere
+        except the human-review tier, which is why that tier has a queue rather than a
+        growth target.
+      </p>
+    </div>
+  </section>
+
+  <!-- 08 ————————————————————————————————————————————— -->
+  <section class="plate">
+    <div class="rail"><span class="idx">07</span><span class="eyebrow">What this does not solve</span></div>
+    <div class="stack">
+      <h2>The slide every assessment vendor leaves out.</h2>
+
+      <div class="limits">
+        <div class="limit"><span class="dot"></span><p class="body"><strong style="color:var(--text)">The defence is beatable.</strong> A second machine, a model on it, and no supervision defeats it. The trace raises the cost of cheating; it does not close the hole.</p></div>
+        <div class="limit"><span class="dot"></span><p class="body"><strong style="color:var(--text)">The grader is a language model.</strong> Inconsistent across sittings, persuadable, and uncalibrated against any real population. Pass rates shown in the product are targets, not measurements.</p></div>
+        <div class="limit"><span class="dot"></span><p class="body"><strong style="color:var(--text)">Employers are not asking for this.</strong> Portable credentials are a decade-long behaviour change and the graveyard is full of better artefacts nobody bought.</p></div>
+        <div class="limit"><span class="dot"></span><p class="body"><strong style="color:var(--text)">Cold start is two-sided.</strong> Candidates sit runs because employers value them; employers value them because candidates sit them.</p></div>
+        <div class="limit"><span class="dot"></span><p class="body"><strong style="color:var(--text)">No revocation cuts both ways.</strong> If the issuer key leaks, every forgery minted before rotation stays valid forever.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 09 ————————————————————————————————————————————— -->
+  <section class="plate">
+    <div class="rail"><span class="idx">08</span><span class="eyebrow">Built, not described</span></div>
+    <div class="stack">
+      <h2>What runs today.</h2>
+
+      <div class="assay scroll">
+        <div class="row"><span class="k">paper</span><span class="v">Generated live per sitting, seeded, three written items and a build task</span></div>
+        <div class="row"><span class="k">trace</span><span class="v">Edit bursts, paste ratio, focus changes, median gap — no keystroke text</span></div>
+        <div class="row"><span class="k">defence</span><span class="v">Three adversarial exchanges derived from the candidate's own submission</span></div>
+        <div class="row"><span class="k">grading</span><span class="v">Rubric-bound, weighted 25 / 30 / 45, with a model fallback chain so a quota ceiling cannot end a sitting</span></div>
+        <div class="row"><span class="k">attestation</span><span class="v">Metaplex Core, minted to the candidate, verified on chain</span></div>
+        <div class="row"><span class="k">curriculum</span><span class="v">6 tracks · 21 modules · 88 lessons</span></div>
+        <div class="row"><span class="k">source</span><span class="v"><a href="https://github.com/bryankwandou/mettle">github.com/bryankwandou/mettle</a></span></div>
+      </div>
+
+      <p class="body">
+        Next milestone is not a feature. It is ten engineering managers agreeing, in
+        writing, that they would interview someone on the strength of a Mettle
+        attestation. Until that exists, everything here is a well-built hypothesis.
+      </p>
+    </div>
+  </section>
+
+  <!-- 10 ————————————————————————————————————————————— -->
+  <section class="plate">
+    <div class="rail"><span class="idx">09</span><span class="eyebrow">Close</span></div>
+    <div class="stack">
+      <h1 style="font-size:clamp(2.1rem,5.6vw,4rem)">Most people fail<br>the first run.</h1>
+      <p class="lede" style="max-width:52ch">
+        That is not buried in the terms. It is the reason a pass means anything at all.
+      </p>
+      <p class="body">
+        <a href="https://mettlehq.vercel.app/run">Sit a run</a> ·
+        <a href="https://mettlehq.vercel.app/protocol">Read the spec</a> ·
+        <a href="https://mettlehq.vercel.app/verify">Verify an attestation</a>
+      </p>
+    </div>
+  </section>
+
+</div>
+
+<p class="foot">
+  Solana devnet. Attestations carry no monetary value. Pass rates shown are calibration
+  targets, not measured outcomes.
+</p>
