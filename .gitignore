@@ -42,3 +42,4 @@ next-env.d.ts
 
 # the template is safe to publish; the real values are not
 !.env.example
+.vercel

@@ -8,6 +8,18 @@ import Groq from "groq-sdk";
 
 export const MODEL = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
 
+/**
+ * Each model carries its own quota. A candidate ninety minutes into a run should
+ * not lose the sitting because the largest model hit a daily token ceiling, so a
+ * rate limit steps down the chain rather than failing.
+ */
+const FALLBACKS = [
+  MODEL,
+  "openai/gpt-oss-120b",
+  "moonshotai/kimi-k2-instruct",
+  "llama-3.1-8b-instant",
+];
+
 let client: Groq | null = null;
 
 export function groq() {
@@ -16,6 +28,45 @@ export function groq() {
   if (!apiKey) throw new Error("GROQ_API_KEY is not set.");
   client = new Groq({ apiKey });
   return client;
+}
+
+function isTransient(err: unknown) {
+  const status = (err as { status?: number })?.status;
+  return status === 429 || status === 503 || status === 500;
+}
+
+type Params = Omit<
+  Parameters<Groq["chat"]["completions"]["create"]>[0],
+  "model" | "stream"
+>;
+
+/** Runs a completion, stepping down the model chain on quota or capacity errors. */
+export async function complete(params: Params): Promise<string> {
+  let lastError: unknown;
+
+  for (const model of FALLBACKS) {
+    try {
+      const res = await groq().chat.completions.create({
+        ...params,
+        model,
+        stream: false,
+      });
+      const text = res.choices[0]?.message?.content;
+      if (text) return text;
+      lastError = new Error(`${model} returned an empty completion.`);
+    } catch (err) {
+      lastError = err;
+      if (!isTransient(err)) throw err;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Every model in the chain refused the request.");
+}
+
+export async function completeWithFallback(params: Params) {
+  return complete(params);
 }
 
 export const PREP_SYSTEM = `You are the Adversary on Mettle, a proof-of-skill platform.
@@ -87,8 +138,7 @@ export async function generateRun(opts: {
   probes: string[];
   seed: string;
 }): Promise<GeneratedRun> {
-  const res = await groq().chat.completions.create({
-    model: MODEL,
+  const raw = await complete({
     temperature: 0.9,
     response_format: { type: "json_object" },
     messages: [
@@ -118,7 +168,6 @@ differs from any other sitting of the same track.`,
     ],
   });
 
-  const raw = res.choices[0]?.message?.content ?? "{}";
   const parsed = JSON.parse(raw) as GeneratedRun;
 
   if (!Array.isArray(parsed.written) || !parsed.build) {
@@ -140,8 +189,7 @@ export async function gradeSubmission(opts: {
   submission: string;
   defence: Array<{ q: string; a: string }>;
 }): Promise<GradeResult> {
-  const res = await groq().chat.completions.create({
-    model: MODEL,
+  const raw = await complete({
     temperature: 0.2,
     response_format: { type: "json_object" },
     messages: [
@@ -168,7 +216,7 @@ Scores are 0 to 1. Notes are at most four short findings.`,
     ],
   });
 
-  const parsed = JSON.parse(res.choices[0]?.message?.content ?? "{}") as GradeResult;
+  const parsed = JSON.parse(raw) as GradeResult;
   return {
     buildScore: clamp01(parsed.buildScore),
     defenceScore: clamp01(parsed.defenceScore),

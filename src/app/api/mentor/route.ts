@@ -6,6 +6,26 @@ export const maxDuration = 30;
 
 type Msg = { role: "user" | "assistant"; content: string };
 
+const STREAM_MODELS = [
+  MODEL,
+  "openai/gpt-oss-120b",
+  "moonshotai/kimi-k2-instruct",
+  "llama-3.1-8b-instant",
+];
+
+function streamOn(
+  model: string,
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+) {
+  return groq().chat.completions.create({
+    model,
+    temperature: 0.65,
+    max_tokens: 700,
+    stream: true,
+    messages,
+  });
+}
+
 export async function POST(req: NextRequest) {
   let body: { messages?: Msg[]; context?: string };
   try {
@@ -19,22 +39,33 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: "No messages supplied." }, { status: 400 });
   }
 
+  const chatMessages = [
+    {
+      role: "system" as const,
+      content: body.context
+        ? `${PREP_SYSTEM}\n\nThe candidate is working through: ${body.context}`
+        : PREP_SYSTEM,
+    },
+    ...messages,
+  ];
+
   try {
-    const stream = await groq().chat.completions.create({
-      model: MODEL,
-      temperature: 0.65,
-      max_tokens: 700,
-      stream: true,
-      messages: [
-        {
-          role: "system",
-          content: body.context
-            ? `${PREP_SYSTEM}\n\nThe candidate is working through: ${body.context}`
-            : PREP_SYSTEM,
-        },
-        ...messages,
-      ],
-    });
+    // Same step-down as the run pipeline: a quota ceiling on the largest model
+    // should slow the reply down, not end the conversation.
+    let stream: Awaited<ReturnType<typeof streamOn>> | null = null;
+    let lastError: unknown;
+
+    for (const model of STREAM_MODELS) {
+      try {
+        stream = await streamOn(model, chatMessages);
+        break;
+      } catch (err) {
+        lastError = err;
+        const status = (err as { status?: number })?.status;
+        if (status !== 429 && status !== 503 && status !== 500) throw err;
+      }
+    }
+    if (!stream) throw lastError ?? new Error("No model accepted the request.");
 
     const encoder = new TextEncoder();
     const readable = new ReadableStream({

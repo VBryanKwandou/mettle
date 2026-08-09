@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { groq, MODEL, DEFENCE_SYSTEM } from "@/lib/adversary";
+import { complete, DEFENCE_SYSTEM } from "@/lib/adversary";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -26,22 +26,22 @@ export async function POST(req: NextRequest) {
     .join("\n\n");
 
   try {
-    const res = await groq().chat.completions.create({
-      model: MODEL,
-      temperature: 0.8,
-      max_tokens: 180,
-      messages: [
-        { role: "system", content: DEFENCE_SYSTEM },
-        {
-          role: "user",
-          content: `BRIEF:\n${body.brief ?? "(not supplied)"}\n\nSUBMISSION:\n${submission}\n\n${
-            prior ? `EXCHANGES SO FAR:\n${prior}\n\n` : ""
-          }Ask the next question.`,
-        },
-      ],
-    });
+    const question = (
+      await complete({
+        temperature: 0.8,
+        max_tokens: 180,
+        messages: [
+          { role: "system", content: DEFENCE_SYSTEM },
+          {
+            role: "user",
+            content: `BRIEF:\n${body.brief ?? "(not supplied)"}\n\nSUBMISSION:\n${submission}\n\n${
+              prior ? `EXCHANGES SO FAR:\n${prior}\n\n` : ""
+            }Ask the next question.`,
+          },
+        ],
+      })
+    ).trim();
 
-    const question = res.choices[0]?.message?.content?.trim();
     if (!question) {
       return Response.json({ error: "The Adversary returned nothing." }, { status: 502 });
     }
