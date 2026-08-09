@@ -1,36 +1,106 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mettle
 
-## Getting Started
+**Proof you can actually do it.**
 
-First, run the development server:
+A language model clears a standard take-home in under ten seconds. Every coding
+certificate issued this year therefore certifies nothing, and putting those same
+certificates on a blockchain only makes an empty claim permanent.
+
+Mettle is the other approach. It writes a fresh assessment for each candidate at
+the moment they sit down, records how the problem was solved rather than only
+what was submitted, cross-examines the submission, and signs the outcome onto
+Solana as an asset the candidate owns and we cannot revoke.
+
+Live on Solana devnet.
+
+---
+
+## What actually runs
+
+| Piece | State |
+| --- | --- |
+| Single-use paper generated per sitting, seeded by wallet and start time | Working |
+| Three written items, one build task, three defence questions | Working |
+| Process trace: edit bursts, paste ratio, focus changes, timing | Working |
+| Adversarial grading weighted 25 / 30 / 45 toward the defence | Working |
+| Metaplex Core attestation minted to the candidate on devnet | Working, verified on chain |
+| Independent verification against the cluster and the issuer signature | Working |
+| Six preparation tracks, 21 modules, 88 lessons | Content in repo |
+| The Adversary as a study partner that refuses to give answers | Working |
+
+A real attestation minted by this codebase:
+
+- asset [`5fSfbq1SdVkSh7h9ipqJurFFKc9uGS9MyMfVkWebnJuh`](https://explorer.solana.com/address/5fSfbq1SdVkSh7h9ipqJurFFKc9uGS9MyMfVkWebnJuh?cluster=devnet)
+- issuer `35z7X59rtyts557Up1RAwpyYN7x2cFqcDc7RjPuNxFzr`
+
+## Why the credential is worth something
+
+The design constraint is that verification must never touch a Mettle server.
+
+1. Fetch the Core asset from any devnet RPC node.
+2. Read the metadata URI and pull the attestation payload.
+3. Rebuild the canonical string and verify the ed25519 signature against the
+   published issuer key.
+
+If this project shuts down, steps one and three still work. We cannot revoke an
+attestation, cannot expire it behind a subscription, and cannot charge for a
+lookup. Those are commercially inconvenient properties and they are the reason
+the artefact means anything.
+
+The full specification, including what the system does **not** solve, is at
+`/protocol`.
+
+## Stack
+
+Next.js 16 · React 19 · Tailwind 4 · Motion · Groq (Llama 3.3 70B) ·
+Metaplex Core · Solana devnet
+
+No wallet-adapter bundle: the Wallet Standard providers Phantom and Solflare
+inject are enough to read an address, and the adapter costs several hundred
+kilobytes to do the same job.
+
+## Running it
 
 ```bash
+npm install
+cp .env.example .env.local   # fill in the three values
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`METTLE_ISSUER_SECRET` accepts a 32-byte hex seed or a 64-byte base58 secret key.
+Point it at a devnet wallet only.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Prove the on-chain path end to end, including a real mint:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+node scripts/devnet-check.mjs
+node scripts/read-asset.mjs <asset-address>
+```
 
-## Learn More
+## Layout
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/app/            routes; api/run/* is the assessment pipeline
+src/components/     landing sections, run console, verification
+src/lib/
+  curriculum.ts     tracks, modules, lessons, and what each run probes
+  adversary.ts      paper generation, defence, grading
+  attestation.ts    seed derivation, canonical form, scoring bands
+  solana-server.ts  issuer identity, minting, signature verification
+scripts/            devnet proofs
+brand.md            colour, type, voice, and the mark's construction
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Honest limits
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+A determined candidate with a second machine and a co-operative friend can still
+defeat the defence stage. The process trace raises the cost of cheating; it does
+not eliminate it, and any vendor claiming otherwise is selling something.
 
-## Deploy on Vercel
+Grading runs on a language model and inherits every weakness of one. The pass
+rates shown in the interface are illustrative calibration targets, not measured
+outcomes from a population.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Issuer key compromise would allow forged attestations until the key is rotated,
+and because there is no revocation path, a rotation invalidates nothing already
+issued. That cost sits on the side of candidate ownership deliberately.
