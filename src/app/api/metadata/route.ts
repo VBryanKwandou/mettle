@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import type { AttestationPayload } from "@/lib/attestation";
+import { canonicalise, type AttestationPayload } from "@/lib/attestation";
 
 export const runtime = "nodejs";
 
@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
   }
 
   const origin = req.nextUrl.origin;
+  const sig = req.nextUrl.searchParams.get("sig");
 
   return Response.json(
     {
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
         `questioning, and scored ${(p.score * 100).toFixed(0)} of 100. ` +
         `The process trace behind this result hashes to ${p.traceDigest.slice(0, 16)}…`,
       image: `${origin}/attestation-card.svg`,
-      external_url: `${origin}/verify?d=${d}`,
+      external_url: `${origin}/verify?d=${d}${sig ? `&sig=${sig}` : ""}`,
       attributes: [
         { trait_type: "Track", value: p.track },
         { trait_type: "Rung", value: p.rung },
@@ -44,6 +45,10 @@ export async function GET(req: NextRequest) {
         category: "image",
         candidate: p.candidate,
         cluster: "devnet",
+        // Carried here as well as in the URI so a reader that only ever fetches
+        // the metadata document still has everything needed to check the maths.
+        issuerSignature: sig,
+        canonical: canonicalise(p),
       },
     },
     { headers: { "Cache-Control": "public, max-age=31536000, immutable" } },

@@ -25,12 +25,14 @@ Solana as an asset the candidate owns and we cannot revoke.
 | Adversarial grading weighted 25 / 30 / 45 toward the defence | Working |
 | Metaplex Core attestation minted to the candidate on devnet | Working, verified on chain |
 | Independent verification against the cluster and the issuer signature | Working |
+| Issuer signature committed into the on-chain URI, not merely handed over | Working |
+| Wallet holdings rebuilt from a program-account query, each signature rechecked | Working |
 | Six preparation tracks, 21 modules, 88 lessons | Content in repo |
 | The Adversary as a study partner that refuses to give answers | Working |
 
-A real attestation minted by this codebase:
+A real attestation minted by this codebase, carrying its own signature:
 
-- asset [`5fSfbq1SdVkSh7h9ipqJurFFKc9uGS9MyMfVkWebnJuh`](https://explorer.solana.com/address/5fSfbq1SdVkSh7h9ipqJurFFKc9uGS9MyMfVkWebnJuh?cluster=devnet)
+- asset [`kcFnEsgsBeSTqYtg4sRcquF9G4bVKA1pNNj7DHy8ovx`](https://explorer.solana.com/address/kcFnEsgsBeSTqYtg4sRcquF9G4bVKA1pNNj7DHy8ovx?cluster=devnet)
 - issuer `35z7X59rtyts557Up1RAwpyYN7x2cFqcDc7RjPuNxFzr`
 
 ## Why the credential is worth something
@@ -38,14 +40,25 @@ A real attestation minted by this codebase:
 The design constraint is that verification must never touch a Mettle server.
 
 1. Fetch the Core asset from any devnet RPC node.
-2. Read the metadata URI and pull the attestation payload.
+2. Pull the payload and the issuer signature out of its URI. Both are written
+   into the asset at mint time, so neither depends on us serving anything.
 3. Rebuild the canonical string and verify the ed25519 signature against the
    published issuer key.
+4. Check the update authority is that same key, which is what separates a real
+   attestation from anyone else's asset wearing the same name.
 
-If this project shuts down, steps one and three still work. We cannot revoke an
+If this project shuts down, all four steps still work. We cannot revoke an
 attestation, cannot expire it behind a subscription, and cannot charge for a
 lookup. Those are commercially inconvenient properties and they are the reason
 the artefact means anything.
+
+Run the whole check the way a sceptical employer would, with no issuer key and
+no funds:
+
+```bash
+node scripts/prove-verify.mjs kcFnEsgsBeSTqYtg4sRcquF9G4bVKA1pNNj7DHy8ovx
+node scripts/probe-holdings.mjs 35z7X59rtyts557Up1RAwpyYN7x2cFqcDc7RjPuNxFzr
+```
 
 The full specification, including what the system does **not** solve, is at
 `/protocol`.

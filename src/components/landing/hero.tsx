@@ -29,7 +29,6 @@ function StrikeStage() {
     if (reduced) return;
     const t = setTimeout(strike, 1400);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reduced]);
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);

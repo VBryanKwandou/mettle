@@ -4,7 +4,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Check, X, ExternalLink, RotateCcw, ShieldCheck } from "lucide-react";
-import { cn, shortAddress } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 export type RunResult = {
   score: number;
@@ -238,6 +238,14 @@ export function ResultSheet({
                 >
                   Verify it independently
                 </Link>
+                {a.candidate && (
+                  <Link
+                    href={`/holdings?wallet=${a.candidate}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-4 py-2 text-[13px] text-steel transition-colors hover:border-white/25 hover:text-chrome"
+                  >
+                    See everything this wallet holds
+                  </Link>
+                )}
               </div>
             </div>
           ) : (

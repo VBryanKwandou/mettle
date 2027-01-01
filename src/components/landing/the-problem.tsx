@@ -16,28 +16,23 @@ const SOLUTION = `function twoSum(nums, target) {
 
 /** Left panel: a model completing a standard take-home faster than you can read it. */
 function ModelPanel({ run }: { run: boolean }) {
-  const [chars, setChars] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
+  const [typed, setTyped] = useState({ chars: 0, elapsed: 0 });
   const reduced = useReducedMotion();
 
   useEffect(() => {
-    if (!run) return;
-    if (reduced) {
-      setChars(SOLUTION.length);
-      setElapsed(0.9);
-      return;
-    }
-    setChars(0);
-    setElapsed(0);
+    if (!run || reduced) return;
     const started = performance.now();
     const id = setInterval(() => {
       const t = (performance.now() - started) / 1000;
-      setElapsed(t);
-      setChars(Math.min(SOLUTION.length, Math.floor(t * 165)));
+      setTyped({ elapsed: t, chars: Math.min(SOLUTION.length, Math.floor(t * 165)) });
       if (t > 1.6) clearInterval(id);
     }, 16);
     return () => clearInterval(id);
   }, [run, reduced]);
+
+  // Anyone who has asked for less motion gets the outcome, not the performance.
+  const chars = reduced && run ? SOLUTION.length : typed.chars;
+  const elapsed = reduced && run ? 0.9 : typed.elapsed;
 
   const done = chars >= SOLUTION.length;
 
@@ -82,24 +77,21 @@ const TRACE = [
 ];
 
 function HumanPanel({ run }: { run: boolean }) {
-  const [step, setStep] = useState(-1);
+  const [walked, setWalked] = useState(-1);
   const reduced = useReducedMotion();
 
   useEffect(() => {
-    if (!run) return;
-    if (reduced) {
-      setStep(TRACE.length - 1);
-      return;
-    }
-    setStep(-1);
+    if (!run || reduced) return;
     let i = -1;
     const id = setInterval(() => {
       i += 1;
-      setStep(i);
+      setWalked(i);
       if (i >= TRACE.length - 1) clearInterval(id);
     }, 420);
     return () => clearInterval(id);
   }, [run, reduced]);
+
+  const step = reduced && run ? TRACE.length - 1 : walked;
 
   return (
     <div className="flex h-full flex-col rounded-2xl border border-molten/25 bg-iron/70 p-5">
@@ -163,11 +155,9 @@ function HumanPanel({ run }: { run: boolean }) {
 export function TheProblem() {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-20% 0px" });
+  // Bumped only by Replay. Scrolling into view is already handled by the `run`
+  // prop, so remounting on that as well just threw away a render.
   const [nonce, setNonce] = useState(0);
-
-  useEffect(() => {
-    if (inView) setNonce((n) => n + 1);
-  }, [inView]);
 
   return (
     <section ref={ref} className="mx-auto max-w-6xl px-5 py-24 sm:px-8">

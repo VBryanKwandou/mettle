@@ -10,13 +10,30 @@ type VerifyResponse = {
   cluster?: string;
   issuer?: string | null;
   onChain?: boolean;
-  asset?: { address: string; name: string; uri: string; owner: string };
+  asset?: { address: string; name: string; uri: string; owner: string; authority: string | null };
   assetError?: string;
   payload?: Record<string, unknown>;
   signatureValid?: boolean;
+  issuedByMettle?: boolean;
+  ownerMatchesPayload?: boolean;
+  issuerSig?: string;
   explorer?: string;
   error?: string;
 };
+
+async function fetchVerdict(
+  asset: string,
+  payload: string | null,
+  signal?: AbortSignal,
+): Promise<VerifyResponse> {
+  const url = `/api/verify?asset=${encodeURIComponent(asset)}${payload ? `&d=${payload}` : ""}`;
+  try {
+    const res = await fetch(url, { signal });
+    return await res.json();
+  } catch {
+    return { error: "The verification request did not complete." };
+  }
+}
 
 function Verdict({ ok, label, detail }: { ok: boolean | undefined; label: string; detail: string }) {
   const state = ok === undefined ? "unknown" : ok ? "pass" : "fail";
@@ -49,33 +66,40 @@ function Verdict({ ok, label, detail }: { ok: boolean | undefined; label: string
 
 export function VerifyConsole() {
   const params = useSearchParams();
-  const [query, setQuery] = useState(params.get("asset") ?? "");
-  const [data, setData] = useState<VerifyResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const preset = params.get("asset");
+  const encoded = params.get("d");
 
-  const check = useCallback(async (value: string) => {
-    const v = value.trim();
-    if (!v) return;
-    setLoading(true);
-    setData(null);
-    try {
-      const encoded = params.get("d");
-      const url = `/api/verify?asset=${encodeURIComponent(v)}${encoded ? `&d=${encoded}` : ""}`;
-      const res = await fetch(url);
-      setData(await res.json());
-    } catch {
-      setData({ error: "The verification request did not complete." });
-    } finally {
-      setLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const [query, setQuery] = useState(preset ?? "");
+  const [data, setData] = useState<VerifyResponse | null>(null);
+  // Seeded from the link so arriving with ?asset= shows the spinner on the
+  // first paint rather than a blank form that flips a moment later.
+  const [loading, setLoading] = useState(Boolean(preset));
+
+  const check = useCallback(
+    (value: string) => {
+      const v = value.trim();
+      if (!v) return;
+      setLoading(true);
+      setData(null);
+      void fetchVerdict(v, encoded).then((r) => {
+        setData(r);
+        setLoading(false);
+      });
+    },
+    [encoded],
+  );
 
   useEffect(() => {
-    const preset = params.get("asset");
-    if (preset) check(preset);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!preset) return;
+    const ac = new AbortController();
+    void fetchVerdict(preset, encoded, ac.signal).then((r) => {
+      // A link change mid-flight must not let the stale answer land last.
+      if (ac.signal.aborted) return;
+      setData(r);
+      setLoading(false);
+    });
+    return () => ac.abort();
+  }, [preset, encoded]);
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-14 sm:px-8">
@@ -139,20 +163,44 @@ export function VerifyConsole() {
           />
 
           <Verdict
+            ok={data.issuedByMettle}
+            label={
+              data.issuedByMettle === undefined
+                ? "Issuing authority unread"
+                : data.issuedByMettle
+                  ? "Minted by the Mettle issuer"
+                  : "Minted by someone else"
+            }
+            detail={
+              data.issuedByMettle === false
+                ? "The update authority on this asset is not the published issuer key, so whatever it claims, we did not write it."
+                : `Update authority is ${data.issuer ?? "unknown"}. Anyone can mint an asset with a similar name; only this key can mint ours.`
+            }
+          />
+
+          <Verdict
             ok={data.signatureValid}
             label={
               data.signatureValid === undefined
-                ? "Issuer signature not supplied"
+                ? "No signature attached to this asset"
                 : data.signatureValid
                   ? "Issuer signature holds"
                   : "Issuer signature does not match"
             }
             detail={
               data.signatureValid === undefined
-                ? "Open the link on the candidate's result sheet to include the signed payload in this check."
-                : `Signed by ${data.issuer}.`
+                ? "The asset carries no signed payload in its URI. Attestations minted before the signature was committed on chain fall into this case."
+                : `The ed25519 signature over the canonical payload checks out against ${data.issuer}.`
             }
           />
+
+          {data.ownerMatchesPayload === false && (
+            <Verdict
+              ok={false}
+              label="The holder is not the candidate named in the payload"
+              detail="The asset has been transferred since it was issued. The result still stands for the wallet it names, but whoever holds it now is not who sat the run."
+            />
+          )}
 
           {data.asset && (
             <div className="overflow-hidden rounded-2xl border border-white/[0.09] bg-ink/70">
@@ -197,12 +245,16 @@ export function VerifyConsole() {
             asset from any devnet RPC node.
           </li>
           <li>
-            <span className="font-mono text-[11.5px] text-molten">02</span> Read its metadata
-            URI and pull the attestation payload.
+            <span className="font-mono text-[11.5px] text-molten">02</span> Pull the payload and
+            the issuer signature out of its URI. Both were written at mint time.
           </li>
           <li>
             <span className="font-mono text-[11.5px] text-molten">03</span> Rebuild the
             canonical string and verify the ed25519 signature against the issuer key.
+          </li>
+          <li>
+            <span className="font-mono text-[11.5px] text-molten">04</span> Confirm the update
+            authority is that same key, so a look-alike mint cannot pass.
           </li>
         </ol>
         <p className="mt-4 text-[12.5px] leading-relaxed text-steel/70">

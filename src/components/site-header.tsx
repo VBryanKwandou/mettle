@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Menu, X } from "lucide-react";
 import { Lockup } from "./mark";
 import { cn } from "@/lib/utils";
@@ -11,23 +11,33 @@ const NAV = [
   { href: "/tracks", label: "Tracks" },
   { href: "/run", label: "Proving Run" },
   { href: "/verify", label: "Verify" },
+  { href: "/holdings", label: "Holdings" },
   { href: "/mentor", label: "Adversary" },
   { href: "/pricing", label: "Pricing" },
 ];
 
+function subscribeToScroll(onChange: () => void) {
+  window.addEventListener("scroll", onChange, { passive: true });
+  return () => window.removeEventListener("scroll", onChange);
+}
+
 export function SiteHeader() {
-  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const scrolled = useSyncExternalStore(
+    subscribeToScroll,
+    () => window.scrollY > 8,
+    () => false, // the server has no scroll position; start flush
+  );
 
-  useEffect(() => setOpen(false), [pathname]);
+  // Navigating away closes the mobile sheet. Tracking the path we rendered
+  // under beats an effect: the reset lands in the same pass as the change.
+  const [pathAtOpen, setPathAtOpen] = useState(pathname);
+  if (pathAtOpen !== pathname) {
+    setPathAtOpen(pathname);
+    if (open) setOpen(false);
+  }
 
   return (
     <header

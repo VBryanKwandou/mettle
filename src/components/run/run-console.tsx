@@ -14,7 +14,7 @@ import { TRACKS, RUNGS } from "@/lib/curriculum";
 import { useWallet } from "@/lib/use-wallet";
 import { WalletButton } from "@/components/wallet-button";
 import { cn, formatDuration } from "@/lib/utils";
-import { TraceRecorder, type TraceEvent } from "./trace-recorder";
+import { TraceRecorder } from "./trace-recorder";
 import { ResultSheet, type RunResult } from "./result-sheet";
 
 type Written = { id: string; prompt: string; options: string[] };
@@ -58,6 +58,14 @@ export function RunConsole() {
   const [result, setResult] = useState<RunResult | null>(null);
 
   const recorder = useRef(new TraceRecorder());
+  // Mirrored into state so the editor's live counter re-renders; reading the
+  // ref during render would show whatever the previous pass happened to leave.
+  const [eventCount, setEventCount] = useState(0);
+
+  const mark = useCallback((kind: string, meta: Record<string, unknown> = {}) => {
+    recorder.current.push(kind, meta);
+    setEventCount(recorder.current.count());
+  }, []);
   const [remaining, setRemaining] = useState(0);
 
   const selected = useMemo(() => TRACKS.find((t) => t.slug === track)!, [track]);
@@ -76,15 +84,15 @@ export function RunConsole() {
   /* Focus loss is recorded, never blocked. Blocking is theatre; recording is evidence. */
   useEffect(() => {
     if (stage === "setup" || stage === "result") return;
-    const onBlur = () => recorder.current.push("focus_lost", {});
-    const onFocus = () => recorder.current.push("focus_regained", {});
+    const onBlur = () => mark("focus_lost", {});
+    const onFocus = () => mark("focus_regained", {});
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
     return () => {
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("focus", onFocus);
     };
-  }, [stage]);
+  }, [stage, mark]);
 
   /* ---------------- actions ---------------- */
 
@@ -92,6 +100,7 @@ export function RunConsole() {
     setLoading(true);
     setError(null);
     recorder.current.reset();
+    setEventCount(0);
     try {
       const res = await fetch("/api/run/generate", {
         method: "POST",
@@ -101,14 +110,14 @@ export function RunConsole() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "The paper could not be written.");
       setPaper(data);
-      recorder.current.push("run_started", { track, rung, seed: data.seed });
+      mark("run_started", { track, rung, seed: data.seed });
       setStage("written");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setLoading(false);
     }
-  }, [track, rung, wallet.address]);
+  }, [track, rung, wallet.address, mark]);
 
   const askDefence = useCallback(
     async (priorExchanges: Array<{ q: string; a: string }>) => {
@@ -127,37 +136,21 @@ export function RunConsole() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "The Adversary went quiet.");
         setPendingQ(data.question);
-        recorder.current.push("defence_question", { n: priorExchanges.length + 1 });
+        mark("defence_question", { n: priorExchanges.length + 1 });
       } catch (err) {
         setError(err instanceof Error ? err.message : "The defence stage failed.");
       } finally {
         setLoading(false);
       }
     },
-    [paper, code],
+    [paper, code, mark],
   );
 
   const enterDefence = useCallback(async () => {
     setStage("defence");
-    recorder.current.push("build_submitted", { length: code.length });
+    mark("build_submitted", { length: code.length });
     await askDefence([]);
-  }, [askDefence, code.length]);
-
-  const answerDefence = useCallback(async () => {
-    if (!pendingQ || !reply.trim()) return;
-    const next = [...exchanges, { q: pendingQ, a: reply.trim() }];
-    setExchanges(next);
-    setReply("");
-    setPendingQ(null);
-    recorder.current.push("defence_answer", { n: next.length, length: reply.length });
-
-    if (next.length >= 3) {
-      await submit(next);
-    } else {
-      await askDefence(next);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingQ, reply, exchanges, askDefence]);
+  }, [askDefence, code.length, mark]);
 
   const submit = useCallback(
     async (finalExchanges: Array<{ q: string; a: string }>) => {
@@ -191,7 +184,24 @@ export function RunConsole() {
     [paper, track, wallet.address, answers, code],
   );
 
+  const answerDefence = useCallback(async () => {
+    if (!pendingQ || !reply.trim()) return;
+    const next = [...exchanges, { q: pendingQ, a: reply.trim() }];
+    setExchanges(next);
+    setReply("");
+    setPendingQ(null);
+    mark("defence_answer", { n: next.length, length: reply.length });
+
+    if (next.length >= 3) {
+      await submit(next);
+    } else {
+      await askDefence(next);
+    }
+  }, [pendingQ, reply, exchanges, askDefence, submit, mark]);
+
   function restart() {
+    recorder.current.reset();
+    setEventCount(0);
     setPaper(null);
     setResult(null);
     setAnswers({});
@@ -400,7 +410,7 @@ export function RunConsole() {
                         type="button"
                         onClick={() => {
                           setAnswers((a) => ({ ...a, [w.id]: oi }));
-                          recorder.current.push("written_choice", { item: w.id, option: oi });
+                          mark("written_choice", { item: w.id, option: oi });
                         }}
                         className={cn(
                           "flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition-colors",
@@ -429,7 +439,7 @@ export function RunConsole() {
               type="button"
               onClick={() => {
                 setCode(paper.build.starter ?? "");
-                recorder.current.push("written_done", { answered: Object.keys(answers).length });
+                mark("written_done", { answered: Object.keys(answers).length });
                 setStage("build");
               }}
               disabled={!allAnswered}
@@ -486,7 +496,7 @@ export function RunConsole() {
                   Editor
                 </span>
                 <span className="tnum font-mono text-[11px] text-steel/50">
-                  {code.length} chars · {recorder.current.count()} events
+                  {code.length} chars · {eventCount} events
                 </span>
               </div>
               <textarea
@@ -497,8 +507,8 @@ export function RunConsole() {
                   const after = e.target.value;
                   const jump = after.length - before.length;
                   // A large single-tick insertion is a paste. We record it and move on.
-                  if (jump > 40) recorder.current.push("paste", { size: jump });
-                  else recorder.current.push("edit", { delta: jump });
+                  if (jump > 40) mark("paste", { size: jump });
+                  else mark("edit", { delta: jump });
                   setCode(after);
                 }}
                 className="min-h-[380px] flex-1 resize-none bg-transparent p-4 font-mono text-[12.5px] leading-[1.7] text-chrome outline-none"

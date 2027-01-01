@@ -123,11 +123,8 @@ export async function POST(req: NextRequest) {
   };
 
   try {
-    const origin = new URL(req.url).origin;
-    const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-    const metadataUri = `${origin}/api/metadata?d=${encoded}`;
-    const minted = await mintAttestation(payload, metadataUri);
-    result.attestation = { ...payload, ...minted, metadataUri };
+    const minted = await mintAttestation(payload, new URL(req.url).origin);
+    result.attestation = { ...payload, ...minted };
   } catch (err) {
     result.mintError =
       err instanceof Error

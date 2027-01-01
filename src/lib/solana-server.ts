@@ -6,7 +6,13 @@ import {
   publicKey,
   type Umi,
 } from "@metaplex-foundation/umi";
-import { create, fetchAsset, mplCore } from "@metaplex-foundation/mpl-core";
+import {
+  create,
+  fetchAsset,
+  mplCore,
+  getAssetV1GpaBuilder,
+  Key,
+} from "@metaplex-foundation/mpl-core";
 import bs58 from "bs58";
 import {
   canonicalise,
@@ -76,6 +82,7 @@ export type MintResult = {
   explorer: string;
   issuer: string;
   issuerSig: string;
+  metadataUri: string;
 };
 
 /**
@@ -85,11 +92,17 @@ export type MintResult = {
  */
 export async function mintAttestation(
   p: AttestationPayload,
-  metadataUri: string,
+  origin: string,
 ): Promise<MintResult> {
   const umi = issuerUmi();
   const asset = generateSigner(umi);
   const issuerSig = await signPayload(p);
+
+  // The signature is written into the on-chain URI, not merely handed to the
+  // candidate. Anyone holding the asset address can therefore recover both the
+  // payload and the signature over it without asking us for anything.
+  const encoded = Buffer.from(JSON.stringify(p)).toString("base64url");
+  const metadataUri = `${origin}/api/metadata?d=${encoded}&sig=${issuerSig}`;
 
   const name = `Mettle · ${p.rung} · ${p.track}`.slice(0, 32);
 
@@ -108,6 +121,7 @@ export async function mintAttestation(
     explorer: `https://explorer.solana.com/tx/${signature}?cluster=${CLUSTER}`,
     issuer: umi.identity.publicKey.toString(),
     issuerSig,
+    metadataUri,
   };
 }
 
@@ -157,6 +171,81 @@ async function readAssetOnce(umi: Umi, address: string) {
     name: asset.name,
     uri: asset.uri,
     owner: asset.owner.toString(),
-    updateAuthority: asset.updateAuthority,
+    // Flattened to a plain address: this is the field that separates a real
+    // attestation from anyone else's asset wearing the same name.
+    authority:
+      asset.updateAuthority.type === "Address"
+        ? (asset.updateAuthority.address?.toString() ?? null)
+        : null,
   };
+}
+
+export type HeldAttestation = {
+  address: string;
+  name: string;
+  owner: string;
+  payload: AttestationPayload | null;
+  /** False for assets minted before the signature was committed on chain. */
+  signaturePresent: boolean;
+  signatureValid: boolean;
+  explorer: string;
+};
+
+/**
+ * Every Core asset the wallet holds that was minted by our issuer key, with the
+ * signature on each one rechecked rather than trusted. Holding an asset that
+ * merely calls itself a Mettle attestation proves nothing, so the authority
+ * check is what actually filters here.
+ */
+export async function listAttestations(owner: string): Promise<HeldAttestation[]> {
+  const umi = issuerUmi();
+  const issuer = umi.identity.publicKey.toString();
+
+  const assets = await getAssetV1GpaBuilder(umi)
+    .whereField("key", Key.AssetV1)
+    .whereField("owner", publicKey(owner))
+    .getDeserialized();
+
+  const mine = assets.filter(
+    (a) =>
+      a.updateAuthority.type === "Address" &&
+      a.updateAuthority.address?.toString() === issuer,
+  );
+
+  return mine
+    .map((a) => {
+      const { d, sig } = unpackUri(a.uri);
+      let payload: AttestationPayload | null = null;
+      try {
+        if (d) payload = JSON.parse(Buffer.from(d, "base64url").toString("utf8"));
+      } catch {
+        payload = null;
+      }
+
+      return {
+        address: a.publicKey.toString(),
+        name: a.name,
+        owner: a.owner.toString(),
+        payload,
+        signaturePresent: Boolean(sig),
+        signatureValid: Boolean(payload && sig && verifyPayloadSignature(payload, sig)),
+        explorer: `https://explorer.solana.com/address/${a.publicKey}?cluster=${CLUSTER}`,
+      };
+    })
+    .sort((x, y) =>
+      (y.payload?.issuedAt ?? "").localeCompare(x.payload?.issuedAt ?? ""),
+    );
+}
+
+/**
+ * Pulls the payload and issuer signature back out of an on-chain URI. Nothing
+ * here needs our database, because there isn't one.
+ */
+export function unpackUri(uri: string): { d: string | null; sig: string | null } {
+  try {
+    const q = new URL(uri).searchParams;
+    return { d: q.get("d"), sig: q.get("sig") };
+  } catch {
+    return { d: null, sig: null };
+  }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 type Injected = {
   isPhantom?: boolean;
@@ -23,19 +23,44 @@ function provider(): Injected | null {
 }
 
 /**
+ * Extensions inject their provider after the document has already started
+ * hydrating, so a single check on mount misses a wallet that is genuinely
+ * installed. Poll briefly, then stop — the answer never changes after the
+ * first couple of seconds.
+ */
+function watchForProvider(onChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  let ticks = 0;
+  const id = window.setInterval(() => {
+    onChange();
+    if (++ticks > 20) window.clearInterval(id);
+  }, 150);
+  const ready = () => onChange();
+  window.addEventListener("wallet-standard:register-wallet", ready);
+  return () => {
+    window.clearInterval(id);
+    window.removeEventListener("wallet-standard:register-wallet", ready);
+  };
+}
+
+/**
  * Deliberately no wallet-adapter dependency. The Wallet Standard providers
  * Phantom and Solflare inject are enough for what we ask of them — read an
  * address — and the adapter bundle costs several hundred kilobytes to do it.
  */
 export function useWallet() {
   const [address, setAddress] = useState<string | null>(null);
-  const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const available = useSyncExternalStore(
+    watchForProvider,
+    () => provider() !== null,
+    () => false, // nothing is injected during server rendering
+  );
+
   useEffect(() => {
     const p = provider();
-    setAvailable(Boolean(p));
     if (!p) return;
 
     p.connect({ onlyIfTrusted: true })
@@ -49,7 +74,7 @@ export function useWallet() {
       const pk = provider()?.publicKey;
       setAddress(pk ? pk.toString() : null);
     });
-  }, []);
+  }, [available]);
 
   const connect = useCallback(async () => {
     const p = provider();
