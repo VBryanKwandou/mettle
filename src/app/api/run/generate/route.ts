@@ -1,11 +1,15 @@
 import { NextRequest } from "next/server";
-import { generateRun } from "@/lib/adversary";
 import { deriveSeed } from "@/lib/attestation";
 import { getTrack } from "@/lib/curriculum";
+import { buildPaper, hasBank } from "@/lib/paper-bank";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
 
+/**
+ * Serves a paper out of the hand-written bank. No model is called here, so a
+ * sitting cannot be degraded by a provider outage and two candidates cannot be
+ * handed questions of different difficulty because a sampler drifted.
+ */
 export async function POST(req: NextRequest) {
   let body: { track?: string; rung?: string; wallet?: string };
   try {
@@ -18,48 +22,40 @@ export async function POST(req: NextRequest) {
   if (!track) {
     return Response.json({ error: "Unknown track." }, { status: 400 });
   }
+  if (!hasBank(track.slug)) {
+    return Response.json({ error: "No question bank for that track yet." }, { status: 400 });
+  }
 
   const wallet = body.wallet?.trim() || "anonymous";
   const startedAt = Date.now();
   const seed = deriveSeed(wallet, track.slug, startedAt);
   const rung = body.rung ?? "Working";
 
-  const probes = Array.from(
-    new Set(track.modules.flatMap((m) => m.probes)),
-  ).slice(0, 8);
+  const paper = buildPaper(track.slug, seed);
 
-  try {
-    const paper = await generateRun({
-      track: track.slug,
-      trackTitle: track.title,
-      rung,
-      probes,
-      seed,
-    });
+  // The keys never leave the server. The client receives prompts and tests only.
+  const answers = paper.written.map((w) => ({ id: w.id, answer: w.answer, why: w.why }));
 
-    // The key never leaves the server. The client receives the questions only.
-    const answers = paper.written.map((w) => ({ id: w.id, answer: w.answer, why: w.why }));
-
-    return Response.json({
-      seed,
-      startedAt,
-      rung,
-      minutes: track.runMinutes,
-      written: paper.written.map(({ id, prompt, options }) => ({ id, prompt, options })),
-      build: {
-        id: paper.build.id,
-        brief: paper.build.brief,
-        starter: paper.build.starter,
-        constraints: paper.build.constraints ?? [],
-      },
-      // Signed back to the client so the grader can verify it was not tampered with,
-      // without needing a database for a single sitting.
-      sealed: Buffer.from(
-        JSON.stringify({ answers, rubric: paper.build.rubric, brief: paper.build.brief }),
-      ).toString("base64url"),
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "The Adversary is unavailable.";
-    return Response.json({ error: message }, { status: 502 });
-  }
+  return Response.json({
+    seed,
+    startedAt,
+    rung,
+    minutes: track.runMinutes,
+    written: paper.written.map(({ id, prompt, options }) => ({ id, prompt, options })),
+    build: {
+      id: paper.build.id,
+      brief: paper.build.brief,
+      entry: paper.build.entry,
+      starter: paper.build.starter,
+      constraints: paper.build.constraints,
+      // Sent openly: a candidate should be able to run the same checks that
+      // will mark them, in their own browser, while they work.
+      tests: paper.build.tests,
+    },
+    // Sealed back to the client so the marker can confirm the sitting it is
+    // marking is the sitting it handed out, without needing a database.
+    sealed: Buffer.from(
+      JSON.stringify({ answers, track: track.slug, buildId: paper.build.id, startedAt }),
+    ).toString("base64url"),
+  });
 }

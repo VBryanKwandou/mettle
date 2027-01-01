@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { gradeSubmission } from "@/lib/adversary";
 import {
   digestTrace,
   rungFromScore,
@@ -8,14 +7,17 @@ import {
 } from "@/lib/attestation";
 import { mintAttestation, issuerAddress } from "@/lib/solana-server";
 import { getTrack } from "@/lib/curriculum";
+import { findBuildTask } from "@/lib/paper-bank";
+import { gradeBuild } from "@/lib/grade-build";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 60;
 
 type Sealed = {
   answers: Array<{ id: string; answer: number; why: string }>;
-  rubric: string[];
-  brief: string;
+  track: string;
+  buildId: string;
+  startedAt: number;
 };
 
 export async function POST(req: NextRequest) {
@@ -46,6 +48,9 @@ export async function POST(req: NextRequest) {
   } catch {
     return Response.json({ error: "The paper seal is unreadable." }, { status: 400 });
   }
+  if (sealed.track !== track.slug) {
+    return Response.json({ error: "That seal belongs to a different track." }, { status: 400 });
+  }
 
   /* ---- written items: exact, no partial credit ---- */
   const chosen = body.written ?? {};
@@ -58,35 +63,16 @@ export async function POST(req: NextRequest) {
     ? marks.filter((m) => m.correct).length / marks.length
     : 0;
 
-  /* ---- build + defence: graded by the Adversary ---- */
-  let buildScore = 0;
-  let defenceScore = 0;
-  let notes: string[] = [];
-  let verdict = "";
-
-  try {
-    const graded = await gradeSubmission({
-      brief: sealed.brief,
-      rubric: sealed.rubric ?? [],
-      submission: (body.submission ?? "").slice(0, 12000),
-      defence: body.defence ?? [],
-    });
-    buildScore = graded.buildScore;
-    defenceScore = graded.defenceScore;
-    notes = graded.notes;
-    verdict = graded.verdict;
-  } catch (err) {
-    return Response.json(
-      { error: err instanceof Error ? err.message : "Grading failed." },
-      { status: 502 },
-    );
+  /* ---- build task: run the same tests the candidate could see ---- */
+  const task = findBuildTask(track.slug, sealed.buildId);
+  if (!task) {
+    return Response.json({ error: "That build task is no longer in the bank." }, { status: 400 });
   }
 
-  // The defence carries the most weight on purpose. A correct file you cannot
-  // account for is the exact failure mode this platform exists to catch.
-  const score = Number(
-    (writtenScore * 0.25 + buildScore * 0.3 + defenceScore * 0.45).toFixed(4),
-  );
+  const verdict = gradeBuild(task, (body.submission ?? "").slice(0, 20000));
+  const buildScore = verdict.score;
+
+  const score = Number((writtenScore * 0.35 + buildScore * 0.65).toFixed(4));
   const passed = score >= PASS_MARK;
   const rung = rungFromScore(score);
   const traceDigest = digestTrace(body.trace ?? {});
@@ -95,10 +81,19 @@ export async function POST(req: NextRequest) {
     score,
     passed,
     rung,
-    breakdown: { written: writtenScore, build: buildScore, defence: defenceScore },
+    breakdown: { written: writtenScore, build: buildScore },
     marks: marks.map((m) => ({ id: m.id, correct: m.correct, why: m.why })),
-    notes,
-    verdict,
+    build: {
+      entry: task.entry,
+      intent: task.intent,
+      compileError: verdict.compileError,
+      mutatedInput: verdict.mutatedInput,
+      results: verdict.results,
+    },
+    // Kept with the sitting so a reviewer can read how the candidate accounted
+    // for their work. It carries no weight in the score: nothing here is marked
+    // by a model.
+    defence: body.defence ?? [],
     traceDigest,
     attestation: null as null | Record<string, unknown>,
     mintError: null as null | string,

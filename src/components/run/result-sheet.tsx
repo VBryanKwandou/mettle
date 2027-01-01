@@ -10,10 +10,16 @@ export type RunResult = {
   score: number;
   passed: boolean;
   rung: string;
-  breakdown: { written: number; build: number; defence: number };
+  breakdown: { written: number; build: number };
   marks: Array<{ id: string; correct: boolean; why: string }>;
-  notes: string[];
-  verdict: string;
+  build: {
+    entry: string;
+    intent: string;
+    compileError: string | null;
+    mutatedInput: boolean;
+    results: Array<{ name: string; passed: boolean; expected: string; received: string }>;
+  };
+  defence: Array<{ q: string; a: string }>;
   traceDigest: string;
   attestation: null | {
     asset?: string;
@@ -109,6 +115,7 @@ export function ResultSheet({
   onRestart: () => void;
 }) {
   const a = result.attestation;
+  const passedTests = result.build.results.filter((t) => t.passed).length;
 
   return (
     <div className="space-y-5">
@@ -139,35 +146,66 @@ export function ResultSheet({
             )}
           </div>
 
-          <p className="mt-4 text-[15px] leading-relaxed text-chrome">{result.verdict}</p>
+          <p className="mt-4 text-[15px] leading-relaxed text-chrome">
+            {passedTests} of {result.build.results.length} test cases passed, and{" "}
+            {result.marks.filter((m) => m.correct).length} of {result.marks.length} written
+            items were answered correctly. Nothing above was judged by a model.
+          </p>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <Bar label="Written" value={result.breakdown.written} />
             <Bar label="Build" value={result.breakdown.build} />
-            <Bar label="Defence" value={result.breakdown.defence} />
           </div>
           <p className="mt-3 font-mono text-[11px] text-steel/55">
-            Weighted 25 / 30 / 45. The defence carries the most because a file you cannot
-            account for is the failure this exists to catch.
+            Weighted 35 / 65. Written items are marked against a fixed key; the build task is
+            marked by running its tests. Re-run the same paper and the same mark comes back.
           </p>
         </div>
       </div>
 
-      {result.notes.length > 0 && (
-        <div className="rounded-2xl border border-white/[0.08] bg-iron/50 p-6">
-          <h3 className="font-mono text-[11px] uppercase tracking-widest text-steel/60">
-            Findings
-          </h3>
-          <ul className="mt-4 space-y-2.5">
-            {result.notes.map((n, i) => (
-              <li key={i} className="flex items-start gap-2.5">
-                <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-molten/70" />
-                <span className="text-[13.5px] leading-relaxed text-steel">{n}</span>
+      <div className="rounded-2xl border border-white/[0.08] bg-iron/50 p-6">
+        <h3 className="font-mono text-[11px] uppercase tracking-widest text-steel/60">
+          Build task — {result.build.entry}
+        </h3>
+
+        {result.build.compileError ? (
+          <p className="mt-4 font-mono text-[12.5px] leading-relaxed text-fail">
+            {result.build.compileError}
+          </p>
+        ) : (
+          <ul className="mt-4 divide-y divide-white/[0.05]">
+            {result.build.results.map((t) => (
+              <li key={t.name} className="flex items-start gap-3 py-2.5">
+                <span
+                  className={cn(
+                    "mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full",
+                    t.passed ? "bg-verified/15 text-verified" : "bg-fail/15 text-fail",
+                  )}
+                >
+                  {t.passed ? <Check size={10} /> : <X size={10} />}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[13px] leading-relaxed text-steel">{t.name}</p>
+                  {!t.passed && (
+                    <p className="mt-1 truncate font-mono text-[11.5px] text-steel/60">
+                      expected {t.expected} · got {t.received}
+                    </p>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
-        </div>
-      )}
+        )}
+
+        {result.build.mutatedInput && (
+          <p className="mt-4 font-mono text-[11.5px] leading-relaxed text-molten">
+            The input was modified in place, which the brief ruled out. A fifth of the task
+            mark was withheld for it.
+          </p>
+        )}
+
+        <p className="mt-4 text-[13px] leading-relaxed text-steel/70">{result.build.intent}</p>
+      </div>
 
       {result.marks.length > 0 && (
         <div className="rounded-2xl border border-white/[0.08] bg-iron/50 p-6">

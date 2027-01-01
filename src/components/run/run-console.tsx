@@ -8,6 +8,9 @@ import {
   Clock,
   ExternalLink,
   Loader2,
+  Play,
+  Check,
+  X,
   Swords,
 } from "lucide-react";
 import { TRACKS, RUNGS } from "@/lib/curriculum";
@@ -16,9 +19,17 @@ import { WalletButton } from "@/components/wallet-button";
 import { cn, formatDuration } from "@/lib/utils";
 import { TraceRecorder } from "./trace-recorder";
 import { ResultSheet, type RunResult } from "./result-sheet";
+import { runTestsInBrowser, type ClientRun } from "@/lib/run-tests-client";
 
 type Written = { id: string; prompt: string; options: string[] };
-type Build = { id: string; brief: string; starter: string; constraints: string[] };
+type Build = {
+  id: string;
+  brief: string;
+  entry: string;
+  starter: string;
+  constraints: string[];
+  tests: Array<{ name: string; args: unknown[]; expected: unknown }>;
+};
 type Paper = {
   seed: string;
   startedAt: number;
@@ -56,6 +67,8 @@ export function RunConsole() {
   const [pendingQ, setPendingQ] = useState<string | null>(null);
   const [reply, setReply] = useState("");
   const [result, setResult] = useState<RunResult | null>(null);
+  const [localRun, setLocalRun] = useState<ClientRun | null>(null);
+  const [running, setRunning] = useState(false);
 
   const recorder = useRef(new TraceRecorder());
   // Mirrored into state so the editor's live counter re-renders; reading the
@@ -118,6 +131,18 @@ export function RunConsole() {
       setLoading(false);
     }
   }, [track, rung, wallet.address, mark]);
+
+  const runTests = useCallback(async () => {
+    if (!paper) return;
+    setRunning(true);
+    const run = await runTestsInBrowser(code, paper.build.entry, paper.build.tests);
+    setLocalRun(run);
+    setRunning(false);
+    mark("tests_run", {
+      passed: run.results.filter((r) => r.passed).length,
+      total: run.results.length,
+    });
+  }, [paper, code, mark]);
 
   const askDefence = useCallback(
     async (priorExchanges: Array<{ q: string; a: string }>) => {
@@ -439,6 +464,7 @@ export function RunConsole() {
               type="button"
               onClick={() => {
                 setCode(paper.build.starter ?? "");
+                setLocalRun(null);
                 mark("written_done", { answered: Object.keys(answers).length });
                 setStage("build");
               }}
@@ -514,7 +540,52 @@ export function RunConsole() {
                 className="min-h-[380px] flex-1 resize-none bg-transparent p-4 font-mono text-[12.5px] leading-[1.7] text-chrome outline-none"
                 placeholder="Write your solution here."
               />
-              <div className="border-t border-white/[0.07] p-4">
+              {(localRun || running) && (
+                <div className="border-t border-white/[0.07] px-4 py-3">
+                  {running ? (
+                    <p className="font-mono text-[11.5px] text-steel/60">Running the tests.</p>
+                  ) : localRun?.compileError ? (
+                    <p className="font-mono text-[11.5px] leading-relaxed text-fail">
+                      {localRun.compileError}
+                    </p>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {localRun?.results.map((t) => (
+                        <li key={t.name} className="flex items-start gap-2.5">
+                          <span
+                            className={cn(
+                              "mt-[3px] grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full",
+                              t.passed ? "bg-verified/15 text-verified" : "bg-fail/15 text-fail",
+                            )}
+                          >
+                            {t.passed ? <Check size={9} /> : <X size={9} />}
+                          </span>
+                          <span className="min-w-0 font-mono text-[11.5px] leading-relaxed text-steel">
+                            {t.name}
+                            {!t.passed && (
+                              <span className="text-steel/55">
+                                {" "}
+                                — expected {t.expected}, got {t.received}
+                              </span>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.07] p-4">
+                <button
+                  type="button"
+                  onClick={runTests}
+                  disabled={running || code.trim().length < 5}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/12 px-5 py-2.5 text-[14px] text-chrome transition-colors hover:border-white/25 disabled:opacity-40"
+                >
+                  {running ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />}
+                  Run the tests
+                </button>
                 <button
                   type="button"
                   onClick={enterDefence}
@@ -524,8 +595,9 @@ export function RunConsole() {
                   {loading ? <Loader2 size={15} className="animate-spin" /> : <Swords size={15} />}
                   Submit and face the defence
                 </button>
-                <p className="mt-2.5 font-mono text-[11px] text-steel/55">
-                  Once submitted the file is frozen. The next stage asks about it.
+                <p className="basis-full font-mono text-[11px] leading-relaxed text-steel/55">
+                  These are the same {paper.build.tests.length} tests that mark the task on
+                  submission. Run them as often as you like; the file is frozen once submitted.
                 </p>
               </div>
             </div>

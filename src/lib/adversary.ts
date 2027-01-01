@@ -6,18 +6,21 @@ import Groq from "groq-sdk";
  * to hand over answers. Two different system prompts, one model.
  */
 
-export const MODEL = process.env.GROQ_MODEL ?? "llama-3.3-70b-versatile";
+export const MODEL = process.env.GROQ_MODEL ?? "openai/gpt-oss-120b";
 
 /**
- * Each model carries its own quota. A candidate ninety minutes into a run should
- * not lose the sitting because the largest model hit a daily token ceiling, so a
- * rate limit steps down the chain rather than failing.
+ * Each model carries its own quota, and Groq retires model names without much
+ * notice: llama-3.3-70b-versatile answered here until it was decommissioned and
+ * started returning 404 model_not_found mid-sitting. A candidate ninety minutes
+ * into a run should lose neither to a quota ceiling nor to a retirement, so both
+ * step down the chain instead of failing. Duplicates are harmless; a stale
+ * GROQ_MODEL simply gets skipped on the first call.
  */
 const FALLBACKS = [
   MODEL,
   "openai/gpt-oss-120b",
-  "moonshotai/kimi-k2-instruct",
-  "llama-3.1-8b-instant",
+  "qwen/qwen3.8-27b",
+  "openai/gpt-oss-20b",
 ];
 
 let client: Groq | null = null;
@@ -32,7 +35,9 @@ export function groq() {
 
 function isTransient(err: unknown) {
   const status = (err as { status?: number })?.status;
-  return status === 429 || status === 503 || status === 500;
+  // 404 covers a model that has been retired: the request itself is fine, the
+  // name is not, so the next model in the chain is worth trying.
+  return status === 429 || status === 503 || status === 500 || status === 404;
 }
 
 type Params = Omit<

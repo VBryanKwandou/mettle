@@ -12,6 +12,7 @@ const NAV = [
   { href: "/run", label: "Proving Run" },
   { href: "/verify", label: "Verify" },
   { href: "/holdings", label: "Holdings" },
+  { href: "/bank", label: "Bank" },
   { href: "/mentor", label: "Adversary" },
   { href: "/pricing", label: "Pricing" },
 ];
