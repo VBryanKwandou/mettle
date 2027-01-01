@@ -75,8 +75,8 @@ export default function PricingPage() {
         <p className="mt-5 max-w-[64ch] text-[15.5px] leading-relaxed text-steel">
           Charging for course material would be charging for something FreeCodeCamp already
           gives away, and doing it worse. What costs money to produce is a sitting: a paper
-          written for one person, graded by a model against a rubric, defended live, and
-          settled on chain. So that is what is metered.
+          drawn for one person, marked against fixed keys and executable tests, cross-examined
+          live, and settled on chain. So that is what is metered.
         </p>
       </Reveal>
 

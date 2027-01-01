@@ -1,17 +1,10 @@
 import { NextRequest } from "next/server";
-import { groq, MODEL, PREP_SYSTEM } from "@/lib/adversary";
+import { groq, FALLBACKS, isTransient, PREP_SYSTEM } from "@/lib/adversary";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 type Msg = { role: "user" | "assistant"; content: string };
-
-const STREAM_MODELS = [
-  MODEL,
-  "openai/gpt-oss-120b",
-  "moonshotai/kimi-k2-instruct",
-  "llama-3.1-8b-instant",
-];
 
 function streamOn(
   model: string,
@@ -55,14 +48,15 @@ export async function POST(req: NextRequest) {
     let stream: Awaited<ReturnType<typeof streamOn>> | null = null;
     let lastError: unknown;
 
-    for (const model of STREAM_MODELS) {
+    for (const model of FALLBACKS) {
       try {
         stream = await streamOn(model, chatMessages);
         break;
       } catch (err) {
         lastError = err;
-        const status = (err as { status?: number })?.status;
-        if (status !== 429 && status !== 503 && status !== 500) throw err;
+        // A quota ceiling or a retired model name should step down the chain.
+        // Anything else is a real fault and belongs in the response.
+        if (!isTransient(err)) throw err;
       }
     }
     if (!stream) throw lastError ?? new Error("No model accepted the request.");

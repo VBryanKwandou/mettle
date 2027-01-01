@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -69,6 +70,7 @@ export function RunConsole() {
   const [result, setResult] = useState<RunResult | null>(null);
   const [localRun, setLocalRun] = useState<ClientRun | null>(null);
   const [running, setRunning] = useState(false);
+  const [defenceDown, setDefenceDown] = useState<string | null>(null);
 
   const recorder = useRef(new TraceRecorder());
   // Mirrored into state so the editor's live counter re-renders; reading the
@@ -161,9 +163,16 @@ export function RunConsole() {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "The Adversary went quiet.");
         setPendingQ(data.question);
+        setDefenceDown(null);
         mark("defence_question", { n: priorExchanges.length + 1 });
       } catch (err) {
-        setError(err instanceof Error ? err.message : "The defence stage failed.");
+        // The cross-examination carries no score weight, so losing it must not
+        // cost a candidate their sitting. The marks are already determined by
+        // the key and the tests; say so and let them settle the run.
+        setDefenceDown(
+          err instanceof Error ? err.message : "The cross-examination is unavailable.",
+        );
+        mark("defence_unavailable", {});
       } finally {
         setLoading(false);
       }
@@ -327,10 +336,15 @@ export function RunConsole() {
             className="mt-8"
           >
             <p className="max-w-[64ch] text-[15px] leading-relaxed text-steel">
-              Choose a discipline and a rung. The Adversary writes the paper afterwards,
-              seeded by your wallet and the minute you begin, so what you sit has not been
-              sat before. Connect a wallet if you want the result minted; without one the
-              run still scores, it just goes nowhere.
+              Choose a discipline and a rung. The paper is drawn from the bank, seeded by
+              your wallet and the minute you begin, so the person who sat a run a minute ago
+              did not sit yours. Every item is published at{" "}
+              <Link href="/bank" className="text-chrome underline-offset-4 hover:underline">
+                /bank
+              </Link>{" "}
+              along with its key and its tests: reading them is studying, not cheating, and a
+              mark here is a mark a machine can reproduce. Connect a wallet if you want the
+              result minted; without one the run still scores, it just goes nowhere.
             </p>
 
             <div className="mt-8">
@@ -476,7 +490,7 @@ export function RunConsole() {
             </button>
             {!allAnswered && (
               <p className="font-mono text-[11.5px] text-steel/60">
-                All three written items must be answered. There is no partial credit.
+                Every written item must be answered. There is no partial credit.
               </p>
             )}
           </motion.section>
@@ -659,12 +673,44 @@ export function RunConsole() {
                   </motion.div>
                 )}
 
+                {defenceDown && !pendingQ && stage === "defence" && (
+                  <div className="rounded-xl border border-molten/20 bg-molten/[0.05] p-4">
+                    <p className="text-[13.5px] leading-relaxed text-chrome">
+                      The cross-examination is not reachable right now.
+                    </p>
+                    <p className="mt-2 text-[13px] leading-relaxed text-steel">
+                      It carries no weight in your score, so this costs you nothing: the
+                      written items were marked against their key the moment you answered
+                      them, and the build task is marked by running its tests. Settle the run
+                      and the mark stands on its own.
+                    </p>
+                    <p className="mt-2 font-mono text-[11px] text-steel/50">{defenceDown}</p>
+                    <div className="mt-4 flex flex-wrap gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => submit(exchanges)}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#FF7A3D] to-molten px-5 py-2.5 text-[14px] font-medium text-ink"
+                      >
+                        Settle the run
+                        <ChevronRight size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => askDefence(exchanges)}
+                        className="inline-flex items-center gap-2 rounded-xl border border-white/12 px-5 py-2.5 text-[14px] text-chrome transition-colors hover:border-white/25"
+                      >
+                        Try the Adversary again
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {(loading || stage === "grading") && !pendingQ && (
                   <div className="flex items-center gap-2.5 text-steel">
                     <Loader2 size={15} className="animate-spin text-molten" />
                     <span className="text-[13.5px]">
                       {stage === "grading"
-                        ? "Grading the build and the defence, then writing to devnet."
+                        ? "Marking against the key and the tests, then writing to devnet."
                         : "The Adversary is reading your submission."}
                     </span>
                   </div>

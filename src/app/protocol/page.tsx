@@ -36,10 +36,10 @@ paper = adversary(track, rung, probes, seed)`,
     id: "score",
     heading: "Scoring",
     body: [
-      "Written items are marked exactly, with no partial credit. The build task is graded against a rubric fixed before the candidate saw the brief. The defence is graded on whether the answers demonstrate ownership of the submitted code.",
-      "The defence carries the heaviest weight because it is the only stage that a correct-but-borrowed submission cannot survive. A candidate who pastes a working solution will produce a fluent but non-specific defence, and fluency is explicitly not what is rewarded.",
+      "Written items are marked against a key fixed before the paper was handed out, with no partial credit. The build task is marked by running its test cases: in a worker in the candidate's own browser while they work, and again on the server at submission, in a context with no network, no filesystem and no timers. A task that also forbids mutating its input is checked for that separately, by snapshotting the arguments and comparing them after the call.",
+      "Nothing in the score passes through a language model. Two candidates who submit the same code get the same mark, this week and next year, whether or not any provider is up. The Adversary still cross-examines a submission afterwards and those exchanges are kept with the sitting for a human reviewer, but they carry no weight, because a score that moves with a sampler's temperature is not a score.",
     ],
-    code: `score = 0.25·written + 0.30·build + 0.45·defence
+    code: `score = 0.35·written + 0.65·build
 pass  = score ≥ 0.55
 rung  = Senior       if score ≥ 0.86
         Professional if score ≥ 0.72
@@ -74,7 +74,9 @@ ok = ed25519.verify(issuerKey, canonical(payload), payload.issuerSig)
     heading: "What this does not solve",
     body: [
       "A determined candidate with a second machine, a co-operative friend and no time pressure can still defeat the defence stage. The process trace raises the cost of cheating; it does not make it impossible, and any vendor claiming otherwise is selling you something.",
-      "The scoring model is a language model and inherits every weakness of one, including inconsistency across sittings and susceptibility to confident nonsense. Published pass rates should be read as calibration in progress, not as a settled measurement.",
+      "The question bank is finite. Thirty-six written items and twelve build tasks is enough that two candidates do not sit the same paper, and nowhere near enough to stop a determined group from pooling what they saw. Growing the bank and retiring items that leak is ongoing work, not a solved problem, and publishing the bank at /bank makes that trade explicit rather than pretending it away.",
+      "Test cases mark what they were written to mark. A submission that passes every case can still be slow, unreadable or wrong in a way no case asks about. That is the standing weakness of executable marking, and it is the price of a mark that does not drift.",
+      "Published pass rates should be read as calibration in progress, not as a settled measurement.",
       "Issuer key compromise would let an attacker mint valid-looking attestations until the key is rotated. There is no on-chain revocation path by design, which means a rotation invalidates nothing already issued. That trade sits on the side of candidate ownership and it is a real cost.",
     ],
     code: null,

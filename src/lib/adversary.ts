@@ -16,7 +16,7 @@ export const MODEL = process.env.GROQ_MODEL ?? "openai/gpt-oss-120b";
  * step down the chain instead of failing. Duplicates are harmless; a stale
  * GROQ_MODEL simply gets skipped on the first call.
  */
-const FALLBACKS = [
+export const FALLBACKS = [
   MODEL,
   "openai/gpt-oss-120b",
   "qwen/qwen3.8-27b",
@@ -33,7 +33,7 @@ export function groq() {
   return client;
 }
 
-function isTransient(err: unknown) {
+export function isTransient(err: unknown) {
   const status = (err as { status?: number })?.status;
   // 404 covers a model that has been retired: the request itself is fine, the
   // name is not, so the next model in the chain is worth trying.
@@ -103,134 +103,10 @@ Rules you hold to:
 - Do not reveal whether they are passing.
 - Under 60 words per question.`;
 
-export type GeneratedRun = {
-  written: Array<{
-    id: string;
-    prompt: string;
-    options: string[];
-    /** Index into options. Never sent to the client. */
-    answer: number;
-    why: string;
-  }>;
-  build: {
-    id: string;
-    brief: string;
-    starter: string;
-    constraints: string[];
-    rubric: string[];
-  };
-};
-
-const RUN_SCHEMA = `Return strict JSON only, no prose, matching:
-{
-  "written": [
-    {"id":"w1","prompt":"...","options":["...","...","...","..."],"answer":0,"why":"..."}
-  ],
-  "build": {
-    "id":"b1",
-    "brief":"...",
-    "starter":"// code the candidate begins from",
-    "constraints":["..."],
-    "rubric":["..."]
-  }
-}
-Exactly 3 written items and 1 build task.`;
-
-export async function generateRun(opts: {
-  track: string;
-  trackTitle: string;
-  rung: string;
-  probes: string[];
-  seed: string;
-}): Promise<GeneratedRun> {
-  const raw = await complete({
-    temperature: 0.9,
-    response_format: { type: "json_object" },
-    messages: [
-      {
-        role: "system",
-        content: `You write assessments for Mettle. Every paper is unique to one sitting.
-
-The written items must not be answerable by pattern recall. Each one should require
-tracing, deriving a bound, or predicting a failure. Distractors must be plausible to
-someone who half-understands the topic.
-
-The build task must be small enough to finish inside the time limit but must contain
-one decision where the obvious approach is wrong.
-
-Never reuse a well-known interview question verbatim. ${RUN_SCHEMA}`,
-      },
-      {
-        role: "user",
-        content: `Track: ${opts.trackTitle} (${opts.track})
-Rung: ${opts.rung}
-Skills to interrogate: ${opts.probes.join(", ")}
-Uniqueness seed: ${opts.seed}
-
-Use the seed to vary the scenario domain, the numbers and the framing so this paper
-differs from any other sitting of the same track.`,
-      },
-    ],
-  });
-
-  const parsed = JSON.parse(raw) as GeneratedRun;
-
-  if (!Array.isArray(parsed.written) || !parsed.build) {
-    throw new Error("Adversary returned a malformed paper.");
-  }
-  return parsed;
-}
-
-export type GradeResult = {
-  buildScore: number;
-  defenceScore: number;
-  notes: string[];
-  verdict: string;
-};
-
-export async function gradeSubmission(opts: {
-  brief: string;
-  rubric: string[];
-  submission: string;
-  defence: Array<{ q: string; a: string }>;
-}): Promise<GradeResult> {
-  const raw = await complete({
-    temperature: 0.2,
-    response_format: { type: "json_object" },
-    messages: [
-      {
-        role: "system",
-        content: `You grade Proving Runs. You are strict and you justify every deduction.
-
-Score the build against the rubric only. Score the defence on whether the answers show
-ownership of the submitted code — specificity about their own choices, awareness of what
-they rejected, correct account of edge cases.
-
-A fluent answer that could have been written by someone who never saw this code scores low.
-
-Return strict JSON:
-{"buildScore":0.0,"defenceScore":0.0,"notes":["..."],"verdict":"one sentence"}
-Scores are 0 to 1. Notes are at most four short findings.`,
-      },
-      {
-        role: "user",
-        content: `BRIEF:\n${opts.brief}\n\nRUBRIC:\n${opts.rubric.join("\n")}\n\nSUBMISSION:\n${opts.submission}\n\nDEFENCE:\n${opts.defence
-          .map((d, i) => `Q${i + 1}: ${d.q}\nA${i + 1}: ${d.a}`)
-          .join("\n\n")}`,
-      },
-    ],
-  });
-
-  const parsed = JSON.parse(raw) as GradeResult;
-  return {
-    buildScore: clamp01(parsed.buildScore),
-    defenceScore: clamp01(parsed.defenceScore),
-    notes: Array.isArray(parsed.notes) ? parsed.notes.slice(0, 4) : [],
-    verdict: parsed.verdict ?? "No verdict returned.",
-  };
-}
-
-function clamp01(n: unknown) {
-  const v = typeof n === "number" && Number.isFinite(n) ? n : 0;
-  return Math.min(1, Math.max(0, v));
-}
+/**
+ * What is deliberately absent from this file: a paper writer and a grader.
+ * Papers come from src/lib/paper-bank.ts, written by hand, and marking runs in
+ * src/lib/grade-build.ts against fixed keys and executable tests. A model is
+ * used here for the cross-examination and the study partner only, and neither
+ * touches a candidate's score.
+ */
