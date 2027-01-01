@@ -7,7 +7,7 @@ import { SiteFooter } from "@/components/site-footer";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
-const url = "https://mettlehq.vercel.app";
+const url = "https://mettlehq-five.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(url),

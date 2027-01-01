@@ -81,7 +81,7 @@ const sigOk = umi.eddsa.verify(
 console.log("issuer sig  ", sigB58.slice(0, 24) + "…", sigOk ? "VERIFIED" : "INVALID");
 
 const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-const uri = `https://mettlehq.vercel.app/api/metadata?d=${encoded}`;
+const uri = `https://mettlehq-five.vercel.app/api/metadata?d=${encoded}`;
 
 const asset = generateSigner(umi);
 console.log("\nminting…");

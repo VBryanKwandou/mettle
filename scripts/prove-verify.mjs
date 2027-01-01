@@ -22,7 +22,7 @@ import bs58 from "bs58";
 
 /** The issuer key as published in the README and at /protocol. */
 const PUBLISHED_ISSUER = "35z7X59rtyts557Up1RAwpyYN7x2cFqcDc7RjPuNxFzr";
-const ORIGIN = "https://mettlehq.vercel.app";
+const ORIGIN = "https://mettlehq-five.vercel.app";
 
 const step = (n, s) => console.log(`\n${n}. ${s}`);
 const ok = (s) => console.log(`   PASS  ${s}`);
